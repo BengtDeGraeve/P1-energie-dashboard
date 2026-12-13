@@ -1,0 +1,101 @@
+html, body {
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: #b7a68b;
+    transition: background-color 0.5s ease; /* Zorgt voor een rustige overgang bij kleurwissel */
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start; /* Zet alles netjes bovenaan i.p.v. in het midden */
+    align-items: center;
+    min-height: 100dvh; /* Past zich exact aan het mobiele scherm aan */
+    padding: 15px 0; /* Kleine nette rand boven- en onderaan het scherm */
+    box-sizing: border-box;
+}
+
+.kaart {
+    background: white;
+    padding: 15px 20px; /* Iets compacter links/rechts zodat tekst op mobiel niet snel afbreekt */
+    border-radius: 15px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    text-align: center;
+    width: 90%;
+    box-sizing: border-box;
+    margin: 0 auto;
+    margin-top: 20px;
+}
+
+h1 {
+    color: #ffffff;
+    background-color: #33bdef;
+    padding: 20px 20px; /* Iets compacter gemaakt zodat hij beter in verhouding staat */
+    border-radius: 15px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    text-align: center;
+    width: 90%;
+    box-sizing: border-box;
+    margin: 0 auto;
+    font-size: 1.6em;
+}
+
+#status {
+    background: white;
+    padding: 12px 20px;
+    border-radius: 15px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    text-align: center;
+    width: 90%;
+    box-sizing: border-box;
+    margin: 0 auto;
+    font-size: 14px;
+    margin-top: 20px;
+}
+
+h2 {
+    font-size: 1.1em;
+    color: #555;
+    margin: 0 0 6px 0; /* Haalt de standaard bovenmarge weg en houdt ondermarge compact */
+}
+
+.waarde {
+    font-size: 2.2em;
+    font-weight: bold;
+    color: #33bdef;
+    margin: 0; /* Voorkomt extra ruimte als dit een <p> element is */
+}
+
+.knop {
+    box-shadow: 0px 1px 0px 0px #f0f7fa;
+    background: linear-gradient(to bottom, #33bdef 5%, #019ad2 100%);
+    background-color: #33bdef;
+    border-radius: 6px;
+    border: 1px solid #057fd0;
+    display: inline-block;
+    cursor: pointer;
+    color: #ffffff;
+    font-weight: bold;
+    padding: 6px 24px;
+    text-decoration: none;
+    text-shadow: 0px -1px 0px #5b6178;
+}
+
+.knop:hover {
+    background: linear-gradient(to bottom, #019ad2 5%, #33bdef 100%);
+    background-color: #019ad2;
+}
+
+.knop:active {
+    position: relative;
+    top: 1px;
+}
+
+#vermogen-waarde {
+    font-size: 2.2em;
+    font-weight: bold;
+    color: #33bdef;
+    margin: 0;
+    transition: color 0.3s ease; /* Zorgt voor een vloeiende kleurovergang */
+}

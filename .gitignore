@@ -1,0 +1,9 @@
+# Persoonlijke meterstanden uitsluiten
+P1_dashboard/gegevens/
+
+# PyCharm instellingen
+.idea/
+
+# Python cache
+__pycache__/
+*.pyc

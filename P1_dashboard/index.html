@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vermogen Monitor</title>
+    <link rel="stylesheet" href="/style/style.css">
+</head>
+<body>
+    <h1>Energie dashboard</h1>
+
+    <div class="kaart">
+        <h2>Huidig Vermogen</h2>
+        <div id="vermogen-waarde" class="waarde">Geen gegevens</div>
+    </div>
+
+    <div class="kaart">
+        <h2>Maandpiek</h2>
+        <div id="piek-waarde" class="waarde">Geen gegevens</div>
+    </div>
+
+    <div class="kaart">
+        <h2>Waterverbruik</h2>
+        <div id="Water_verbruik" class="waarde">Geen gegevens</div>
+    </div>
+
+    <div class="kaart">
+        <h2>Gasverbruik</h2>
+        <div id="Gas_verbruik" class="waarde">Geen gegevens</div>
+    </div>
+
+    <div id="status">
+        <h2>Status: <span id="status-tekst">Gestopt</span></h2>
+        <button id="audio-knop" class="knop" onclick="activeerAudio()">🔇 Geluid inschakelen</button>
+    </div>
+
+    <audio id="alarm-geluid" src="/audio/geluid.mp3" preload="auto"></audio>
+
+    <script>
+        var timer = null;
+        var isBezig = false;
+        var audioToegestaan = false;
+        var alarmSpeeltAl = false;
+
+        function planVolgendePoll(vertragingMs) {
+            clearTimeout(timer);
+            if (!document.hidden) {
+                timer = setTimeout(haalDataOp, vertragingMs);
+            }
+        }
+
+        function activeerAudio() {
+            var geluid = document.getElementById('alarm-geluid');
+            var knop = document.getElementById('audio-knop');
+            var belofte = geluid.play();
+
+            if (belofte !== undefined) {
+                belofte.then(function() {
+                    geluid.pause();
+                    geluid.currentTime = 0;
+                    audioToegestaan = true;
+                    knop.style.display = "none";
+                }).catch(function(err) {
+                    console.log("Kon audio niet activeren:", err);
+                    alert("Zorg dat het bestand /audio/geluid.mp3 in je map staat.");
+                });
+            } else {
+                // Voor oudere Android-browsers die nog geen Promise teruggeven bij audio.play()
+                geluid.pause();
+                geluid.currentTime = 0;
+                audioToegestaan = true;
+                knop.style.display = "none";
+            }
+        }
+
+        function updateVermogenKleur(vermogen) {
+            var el = document.getElementById('vermogen-waarde');
+            var body = document.body;
+            var geluid = document.getElementById('alarm-geluid');
+            var waarde = Number(vermogen);
+
+            // Alarm bij vermogen > 2500 W; reset zodra het weer <= 2500 W is
+            if (!isNaN(waarde) && waarde > 2500) {
+                if (audioToegestaan && !alarmSpeeltAl) {
+                    var belofte = geluid.play();
+                    if (belofte !== undefined) {
+                        belofte.catch(function(e) { console.log("Afspelen geblokkeerd:", e); });
+                    }
+                    alarmSpeeltAl = true;
+                }
+            } else {
+                alarmSpeeltAl = false;
+            }
+
+            if (isNaN(waarde)) {
+                el.style.color = '#33bdef';
+                body.style.backgroundColor = '#b7a68b';
+            } else if (waarde < 0) {
+                el.style.color = '#2ecc71';
+                body.style.backgroundColor = '#b7a68b';
+            } else if (waarde < 2000) {
+                el.style.color = '#33bdef';
+                body.style.backgroundColor = '#b7a68b';
+            } else if (waarde <= 2500) {
+                el.style.color = '#f39c12';
+                body.style.backgroundColor = '#f39c12';
+            } else {
+                el.style.color = '#ff1a1a';
+                body.style.backgroundColor = '#fd311d';
+            }
+        }
+
+        function haalDataOp() {
+            if (document.hidden || isBezig) return;
+            isBezig = true;
+
+            fetch('/api/data?t=' + Date.now())
+                .then(function(response) {
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    return response.json();
+                })
+                .then(function(data) {
+                    document.getElementById('status-tekst').innerText = data.actief ? 'Actief' : 'Gestopt';
+
+                    if (data.actief) {
+                        document.getElementById('vermogen-waarde').innerText = data.vermogen + ' W';
+                        updateVermogenKleur(data.vermogen);
+                        document.getElementById('piek-waarde').innerText = data.piek + ' W';
+                        document.getElementById('Water_verbruik').innerText = (data.water || 0) + ' L';
+                        document.getElementById('Gas_verbruik').innerText = Number(data.gas || 0).toFixed(3) + ' m³';
+                        planVolgendePoll(2000);
+                    } else {
+                        document.getElementById('vermogen-waarde').innerText = '--';
+                        updateVermogenKleur(null);
+                        document.getElementById('piek-waarde').innerText = '--';
+                        document.getElementById('Water_verbruik').innerText = '--';
+                        document.getElementById('Gas_verbruik').innerText = '--';
+                        planVolgendePoll(2000);
+                    }
+                })
+                .catch(function() {
+                    document.getElementById('status-tekst').innerText = 'Verbinding verbroken';
+                    document.getElementById('vermogen-waarde').innerText = 'Geen verbinding';
+                    updateVermogenKleur(null);
+                    document.getElementById('piek-waarde').innerText = 'Geen verbinding';
+                    document.getElementById('Water_verbruik').innerText = 'Geen verbinding';
+                    document.getElementById('Gas_verbruik').innerText = 'Geen verbinding';
+                    planVolgendePoll(3000);
+                })
+                .finally(function() {
+                    isBezig = false;
+                });
+        }
+
+        function zetStatus(actie) {
+            clearTimeout(timer);
+            if (actie === 'stop') {
+                document.getElementById('status-tekst').innerText = 'Gestopt';
+                document.getElementById('vermogen-waarde').innerText = '--';
+                updateVermogenKleur(null);
+                document.getElementById('piek-waarde').innerText = '--';
+                document.getElementById('Water_verbruik').innerText = '--';
+                document.getElementById('Gas_verbruik').innerText = '--';
+                if (navigator.sendBeacon) {
+                    navigator.sendBeacon('/api/stop');
+                }
+            } else {
+                fetch('/api/start')
+                    .then(function() {
+                        isBezig = false;
+                        haalDataOp();
+                    })
+                    .catch(function() {
+                        planVolgendePoll(3000);
+                    });
+            }
+        }
+
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                zetStatus('stop');
+            } else {
+                zetStatus('start');
+            }
+        });
+
+        window.addEventListener('pagehide', function() {
+            if (navigator.sendBeacon) {
+                navigator.sendBeacon('/api/stop');
+            }
+        });
+
+        if (!document.hidden) {
+            zetStatus('start');
+        }
+    </script>
+</body>
+</html>
