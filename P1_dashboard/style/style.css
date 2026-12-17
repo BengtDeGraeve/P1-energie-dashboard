@@ -61,7 +61,7 @@ h2 {
 }
 
 .waarde {
-    font-size: 2.2em;
+    font-size: 1.7em;
     font-weight: bold;
     color: #33bdef;
     margin: 0; /* Voorkomt extra ruimte als dit een <p> element is */
@@ -93,7 +93,7 @@ h2 {
 }
 
 #vermogen-waarde {
-    font-size: 2.2em;
+ /*   font-size: 2.2em;*/
     font-weight: bold;
     color: #33bdef;
     margin: 0;

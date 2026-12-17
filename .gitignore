@@ -1,5 +1,10 @@
-# Persoonlijke meterstanden uitsluiten
-P1_dashboard/gegevens/
+# Persoonlijke meterstanden uitsluiten, maar de map behouden
+P1_dashboard/gegevens/*
+!P1_dashboard/gegevens/.gitkeep
+
+# Eigen geluidsbestand uitsluiten, maar de audio-map behouden
+P1_dashboard/audio/*
+!P1_dashboard/audio/.gitkeep
 
 # PyCharm instellingen
 .idea/

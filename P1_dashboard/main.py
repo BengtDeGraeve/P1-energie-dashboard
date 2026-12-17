@@ -6,15 +6,23 @@ import urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-P1_URL = "Geef hier de url naar je api in."
+# Eerst naar de map van main.py gaan, zodat hij het tekstbestand altijd vindt
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+# .strip() haalt onzichtbare spaties en enters weg
+with open("IP-adress meter.txt", "r", encoding="utf-8") as bestand:
+    ip_adress_meter = bestand.read().strip()
+
+P1_URL = f"http://{ip_adress_meter}/api/v1/data"
 BESTAND_PAD = "gegevens/gegevens.txt"
 POORT = 8080
 
-# Zorg dat Python altijd vanuit de map P1_dashboard werkt
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 metingen = {
     "vermogen": 0,
+    "import_kwh": 0.0,
+    "export_kwh": 0.0,
     "piek": 0,
     "water": 0,
     "gas": 0.0,
@@ -49,20 +57,41 @@ def haal_gasstand_uit_data(data):
     return 0.0
 
 
+def haal_import_uit_data(data):
+    if "total_power_import_kwh" in data:
+        return round(float(data.get("total_power_import_kwh", 0)), 3)
+    t1 = float(data.get("total_power_import_t1_kwh", 0))
+    t2 = float(data.get("total_power_import_t2_kwh", 0))
+    return round(t1 + t2, 3)
+
+
+def haal_export_uit_data(data):
+    if "total_power_export_kwh" in data:
+        return round(float(data.get("total_power_export_kwh", 0)), 3)
+    t1 = float(data.get("total_power_export_t1_kwh", 0))
+    t2 = float(data.get("total_power_export_t2_kwh", 0))
+    return round(t1 + t2, 3)
+
+
 def haal_oude_standen_op():
     try:
         with open(BESTAND_PAD, "r", encoding="utf-8") as bestand:
             inhoud = bestand.read().strip()
             if inhoud:
                 oude_data = json.loads(inhoud)
-                return haal_waterstand_uit_data(oude_data), haal_gasstand_uit_data(oude_data)
+                return (
+                    haal_waterstand_uit_data(oude_data),
+                    haal_gasstand_uit_data(oude_data),
+                    haal_import_uit_data(oude_data),
+                    haal_export_uit_data(oude_data),
+                )
     except Exception as e:
         print("Geen oude beginstand gevonden (wordt aangemaakt):", e)
-    return 0, 0.0
+    return 0, 0.0, 0.0, 0.0
 
 
 def achtergrond_metingen():
-    oude_waterstand, oude_gasstand = haal_oude_standen_op()
+    oude_waterstand, oude_gasstand, oude_import, oude_export = haal_oude_standen_op()
     laatste_opslag_dag = None
 
     while True:
@@ -73,7 +102,6 @@ def achtergrond_metingen():
         moet_opslaan = is_middernacht and (laatste_opslag_dag != vandaag_sleutel)
 
         if metingen["actief"] or moet_opslaan:
-            # Stop na 8 seconden zonder verzoek vanuit de browser
             if metingen["actief"] and (time.time() - laatste_activiteit > 8):
                 metingen["actief"] = False
 
@@ -97,14 +125,30 @@ def achtergrond_metingen():
                     else:
                         metingen["gas"] = 0.0
 
+                    nieuwe_import = haal_import_uit_data(data)
+                    if nieuwe_import > 0 and oude_import > 0:
+                        metingen["import_kwh"] = round(max(0.0, nieuwe_import - oude_import), 3)
+                    else:
+                        metingen["import_kwh"] = 0.0
+
+                    nieuwe_export = haal_export_uit_data(data)
+                    if nieuwe_export > 0 and oude_export > 0:
+                        metingen["export_kwh"] = round(max(0.0, nieuwe_export - oude_export), 3)
+                    else:
+                        metingen["export_kwh"] = 0.0
+
                     # Eerste keer of elke dag om 00:00 opslaan als nieuwe dagstand
-                    if moet_opslaan or (oude_waterstand == 0 and oude_gasstand == 0):
+                    if moet_opslaan or (oude_waterstand == 0 and oude_gasstand == 0 and oude_import == 0):
                         sla_api_data_op(data)
                         laatste_opslag_dag = vandaag_sleutel
                         if nieuwe_waterstand > 0:
                             oude_waterstand = nieuwe_waterstand
                         if nieuwe_gasstand > 0:
                             oude_gasstand = nieuwe_gasstand
+                        if nieuwe_import > 0:
+                            oude_import = nieuwe_import
+                        if nieuwe_export > 0:
+                            oude_export = nieuwe_export
 
                 except Exception as e:
                     print("Fout bij ophalen P1-data:", e)
@@ -114,7 +158,6 @@ def achtergrond_metingen():
 
 class WebHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
-        # Houd de Pydroid-console overzichtelijk
         pass
 
     def stuur_bestand(self, pad, content_type):
@@ -172,7 +215,6 @@ class WebHandler(BaseHTTPRequestHandler):
             self.send_error(404, "Niet gevonden")
 
     def do_POST(self):
-        # navigator.sendBeacon stuurt een POST-verzoek naar /api/stop
         if self.path.split("?")[0] == "/api/stop":
             metingen["actief"] = False
             self.send_response(200)
