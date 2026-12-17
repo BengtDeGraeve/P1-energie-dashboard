@@ -6,6 +6,9 @@ P1_dashboard/gegevens/*
 P1_dashboard/audio/*
 !P1_dashboard/audio/.gitkeep
 
+# Lokaal IP-adres van de P1-meter uitsluiten
+P1_dashboard/IP-adress meter.txt
+
 # PyCharm instellingen
 .idea/
 
