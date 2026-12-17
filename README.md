@@ -1,3 +1,45 @@
+# ⚡ P1 Energie Dashboard
+
+Een lichtgewicht en overzichtelijk energie-, water- en gasdashboard dat lokaal draait op een Android-tablet. Ideaal om een oude of niet-gebruikte tablet een tweede leven te geven als continu scherm in de woonkamer of keuken!
+
+## ✨ Functies
+* **Live stroomverbruik (Watt):** Kleurt automatisch mee met het verbruik (groen bij teruglevering, oranje vanaf 2000 W, rood bij piekverbruik > 2500 W).
+* **Dagtotalen voor import/export:** Toont hoeveel stroom je die dag geïmporteerd of geëxporteerd hebt.
+* **Geluidssignaal:** Geeft een waarschuwing als het vermogen boven de 2500 W uitkomt (ideaal voor het capaciteitstarief). Je kunt het geluid zelf instellen door een `.mp3`-bestand met de naam `geluid.mp3` in de `audio`-map te zetten.
+* **Maandpiek:** Toont je hoogste kwartierpiek van de maand.
+* **Dagelijks water- en gasverbruik:** Houdt automatisch de beginstand om middernacht bij en toont hoeveel liter water en m³ gas je vandaag hebt verbruikt.
+* **Energiezuinig:** Zodra je het scherm van de tablet uitzet of de browser sluit, pauzeert het dashboard automatisch het ophalen van data.
+
+---
+
+## 📱 Installatie op een Android-tablet
+
+### 1. F-Droid installeren
+Oudere Android-tablets hebben vaak geen toegang meer tot de nieuwste Google Play Store (en de Play Store-versie van Termux wordt niet meer bijgewerkt). Daarom is het installatiebestand meegeleverd in deze repository:
+1. Open het bestand `F-Droid.apk` op je tablet.
+2. Moderne versies van Android blokkeren standaard apps van buiten de Play Store. Geef in het pop-upvenster toestemming om apps uit onbekende bronnen te installeren.
+
+### 2. Termux installeren
+1. Open **F-Droid** en ga naar het zoekicoon.
+2. Zoek naar **Termux** en installeer de app (ook hier kan je tablet opnieuw om toestemming vragen).
+3. *Optioneel:* Installeer ook **Termux:Boot** als je wilt dat het dashboard automatisch opstart wanneer de tablet aangaat.
+4. *Optioneel:* Installeer ook **GitSync**. Dit wordt aangeraden om de vervolgstappen simpeler te maken en automatisch updates uit te voeren.
+
+### 3. Python installeren
+1. Open **Termux** en plak dit commando in de opdrachtregel om Termux te updaten (druk op **Enter**):
+   ```bash
+   pkg update && pkg upgrade
+   ```
+   *(Vraagt Termux tussendoor om bevestiging met `[Y/n]`? Typ dan `Y` en druk op Enter.)*
+2. Geef vervolgens dit commando in om Python te installeren:
+   ```bash
+   pkg install python
+   ```
+3. Typ als laatste dit commando zodat Termux toegang krijgt tot de mappen op je tablet (klik daarna op **Toestaan** in de pop-up):
+   ```bash
+   termux-setup-storage
+   ```
+
 ---
 
 ### 4. Bestanden op je tablet zetten
@@ -9,7 +51,7 @@ Kies hieronder **Optie 4.1** (aanbevolen) of **Optie 4.2**.
 3. **Kies de verificatiemethode.** Kies voor **HTTP/S**. Omdat dit een openbare repository is, heb je geen GitHub-account, wachtwoord of token nodig.
 4. **Kloon de repository.** 
    * Tik op **Clone Repository** (Repository klonen).
-   * Plak de volledige link van deze repository (voeg eventueel `.git` toe aan het einde):
+   * Plak de volledige link van deze repository:
      `https://github.com`
    * Selecteer als lokale doelmap de map `P1_dashboard` die je in stap 1 hebt aangemaakt.
 5. **Stel automatische updates in.** Schakel in GitSync **Scheduled Sync** (geplande synchronisatie) in — bijvoorbeeld elke 6 of 12 uur. Zodra er een nieuwe versie online komt, haalt GitSync deze voortaan automatisch binnen.
@@ -23,17 +65,18 @@ Gebruik je liever geen GitSync? Dan kun je het project ook als ZIP-bestand downl
    * Open de app **Bestanden** (of je bestandsbeheerder) op je tablet en ga naar de map **Downloads**.
    * Tik op het gedownloade bestand `P1-energie-dashboard-main.zip` en kies voor **Uitpakken** (Extract).
 3. **Zet de map op de juiste plek:**
-   * Open de uitgepakte map. Daarin zie je een map met de naam `P1-energie-dashboard-main` (of daarin de map `P1_dashboard`).
-   * Zorg dat de hoofdmap met `main.py` de naam `P1_dashboard` heeft en verplaats deze naar de hoofdmap van je **Interne opslag** (zodat hij op dezelfde plek staat als mappen zoals *Downloads*, *Documents* en *Pictures*).
+   * Open de uitgepakte map en zorg dat de map met `main.py` de naam `P1_dashboard` heeft.
+   * Verplaats deze map naar de hoofdmap van je **Interne opslag** (zodat hij op dezelfde plek staat als mappen zoals *Downloads*, *Documents* en *Pictures*).
 
 *(Komt er later een update uit? Download dan opnieuw het ZIP-bestand, pak het uit en kopieer de nieuwe bestanden over de oude bestanden heen in de map `P1_dashboard`.)*
 
 ---
 
 ### 5. Jouw P1-meter koppelen
-1. Open de bestandsbeheerder op je tablet en ga naar `Interne opslag > P1_dashboard`.
-2. Open het bestand `IP-adress meter.txt` en vul daar het juiste IP-adres van je P1-meter in (zonder extra spaties of tekst).
-3. Sla het bestand op.
+1. Open de bestandsbeheerder (of een teksteditor) op je tablet en ga naar `Interne opslag > P1_dashboard`.
+2. Maak hier een nieuw tekstbestand aan met de exacte naam `IP-adress meter.txt` (of open het als het er al staat).
+3. Vul in dit bestand alleen het lokale IP-adres van jouw P1-meter in (bijvoorbeeld `192.168.1.50`) zonder extra spaties of tekst.
+4. Sla het bestand op.
 
 ---
 
@@ -46,7 +89,10 @@ Gebruik je liever geen GitSync? Dan kun je het project ook als ZIP-bestand downl
    ```bash
    python main.py
    ```
-3. Open je browser op de tablet en ga naar het adres dat in Termux verschijnt (bijvoorbeeld `http://localhost:8000` of `http://127.0.0.1:5000`).
+3. Open Chrome (of een andere browser) op de tablet en ga naar:
+   ```text
+   http://localhost:8080
+   ```
 
 ---
 
@@ -80,7 +126,10 @@ Wil je dat het dashboard direct op de achtergrond opstart zodra je de tablet aan
    chmod +x ~/.termux/boot/start-dashboard.sh
    ```
 7. **Testen:**
-   * Herstart je tablet. Na het opstarten draait het dashboard nu automatisch op de achtergrond en kun je het direct openen in je browser.
+   * Herstart je tablet. Na het opstarten draait het dashboard nu automatisch op de achtergrond en kun je het direct openen via `http://localhost:8080`.
+
+---
+
 ### 8. Eigen waarschuwingsgeluid instellen (Optioneel)
 Wanneer het stroomverbruik boven de **2500 W** uitkomt, speelt het dashboard een waarschuwingsgeluid af. Je kiest zelf welk geluid dit is:
 
