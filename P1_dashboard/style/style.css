@@ -27,7 +27,16 @@ body {
     margin: 0 auto;
     margin-top: 20px;
 }
-
+.kaart_klikbaar {
+    background: white;
+    padding: 15px 20px;
+    border-radius: 15px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    text-align: center;
+    width: 100%;             /* Vult de .kaart-link van 90% volledig op */
+    box-sizing: border-box;
+    margin: 0;               /* Margin staat nu op .kaart-link */
+}
 h1 {
     color: #ffffff;
     background-color: #33bdef;
@@ -98,4 +107,12 @@ h2 {
     color: #33bdef;
     margin: 0;
     transition: color 0.3s ease; /* Zorgt voor een vloeiende kleurovergang */
+}
+.kaart-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    width: 90%;              /* De link is nu net zo breed als de kaart */
+    margin: 20px auto 0;     /* De marges zitten nu om de link heen (niet meer klikbaar) */
+    border-radius: 15px;     /* Zorgt dat je ook niet net naast de ronde hoeken kunt klikken */
 }

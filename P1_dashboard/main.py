@@ -1,24 +1,25 @@
-import os
-import time
 import json
+import os
 import threading
+import time
 import urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from extra.geschiedenis import kwartiergegevens,leeg_kwartiergegevens
 
-# Eerst naar de map van main.py gaan, zodat hij het tekstbestand altijd vindt
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+os.chdir(BASE_DIR)
 
-# .strip() haalt onzichtbare spaties en enters weg
 with open("IP-adress meter.txt", "r", encoding="utf-8") as bestand:
     ip_adress_meter = bestand.read().strip()
 
 P1_URL = f"http://{ip_adress_meter}/api/v1/data"
 BESTAND_PAD = "gegevens/laatste_gegevens.txt"
+GESCHIEDENIS_PAD = "gegevens/gegevens_geschiedenis.txt"
+VERMOGEN_PAD = "extra/geschiedenis_vermogen/vermogen.txt"
 POORT = 8080
 
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
-
+lock = threading.Lock()
 metingen = {
     "vermogen": 0,
     "import_kwh": 0.0,
@@ -26,23 +27,30 @@ metingen = {
     "piek": 0,
     "water": 0,
     "gas": 0.0,
-    "actief": False
+    "actief": False,
 }
-
-laatste_activiteit = 0
-def sla_dagtotalen_op(water, gas, inport, export,dag):
-    with open("gegevens/gegevens_geschiedenis.txt", "a", encoding="utf-8") as bestand:
-        bestand.write(f"{dag},{inport},{export},{gas},{water}")
+laatste_activiteit = 0.0
 
 
-def zorg_voor_map():
+def zorg_voor_mappen():
     os.makedirs("gegevens", exist_ok=True)
+    os.makedirs("extra/geschiedenis_vermogen", exist_ok=True)
+
+
+def sla_dagtotalen_op(water_verbruik, gas_verbruik, import_verbruik, export_verbruik, datum_str):
+    zorg_voor_mappen()
+    with open(GESCHIEDENIS_PAD, "a", encoding="utf-8") as bestand:
+        bestand.write(
+            f"{datum_str},{import_verbruik},{export_verbruik},{gas_verbruik},{water_verbruik}\n"
+        )
+
 
 def sla_api_data_op(data):
-    zorg_voor_map()
+    zorg_voor_mappen()
     with open(BESTAND_PAD, "w", encoding="utf-8") as bestand:
         json.dump(data, bestand)
     print("API-data opgeslagen in", BESTAND_PAD)
+
 
 def haal_waterstand_uit_data(data):
     for item in data.get("external", []):
@@ -50,11 +58,13 @@ def haal_waterstand_uit_data(data):
             return round(float(item.get("value", 0)) * 1000)
     return 0
 
+
 def haal_gasstand_uit_data(data):
     for item in data.get("external", []):
         if item.get("type") == "gas_meter":
             return round(float(item.get("value", 0)), 3)
     return 0.0
+
 
 def haal_import_uit_data(data):
     if "total_power_import_kwh" in data:
@@ -63,6 +73,7 @@ def haal_import_uit_data(data):
     t2 = float(data.get("total_power_import_t2_kwh", 0))
     return round(t1 + t2, 3)
 
+
 def haal_export_uit_data(data):
     if "total_power_export_kwh" in data:
         return round(float(data.get("total_power_export_kwh", 0)), 3)
@@ -70,7 +81,9 @@ def haal_export_uit_data(data):
     t2 = float(data.get("total_power_export_t2_kwh", 0))
     return round(t1 + t2, 3)
 
+
 def haal_oude_standen_op():
+    zorg_voor_mappen()
     try:
         with open(BESTAND_PAD, "r", encoding="utf-8") as bestand:
             inhoud = bestand.read().strip()
@@ -86,68 +99,115 @@ def haal_oude_standen_op():
         print("Geen oude beginstand gevonden (wordt aangemaakt):", e)
     return 0, 0.0, 0.0, 0.0
 
+
 def achtergrond_metingen():
-    oude_waterstand, oude_gasstand, oude_import, oude_export = haal_oude_standen_op()
+    global laatste_activiteit
+    begin_water, begin_gas, begin_import, begin_export = haal_oude_standen_op()
     laatste_opslag_dag = None
+    laatste_kwartier = None
 
     while True:
         nu = datetime.now()
         vandaag_sleutel = (nu.year, nu.month, nu.day)
-        is_middernacht = (nu.hour == 0 and nu.minute == 0)
-
+        is_middernacht = nu.hour == 0 and nu.minute == 0
         moet_opslaan = is_middernacht and (laatste_opslag_dag != vandaag_sleutel)
 
-        if metingen["actief"] or moet_opslaan:
-            if metingen["actief"] and (time.time() - laatste_activiteit > 8):
-                metingen["actief"] = False
+        kwartier_sleutel = (nu.year, nu.month, nu.day, nu.hour, nu.minute)
+        is_kwartier = (nu.minute % 5 == 0) and (laatste_kwartier != kwartier_sleutel)
 
-            if metingen["actief"] or moet_opslaan:
-                try:
-                    req = urllib.request.urlopen(P1_URL, timeout=3)
+        with lock:
+            actief = metingen["actief"]
+            if actief and (time.time() - laatste_activiteit > 8):
+                metingen["actief"] = False
+                actief = False
+
+        if actief or moet_opslaan or is_kwartier:
+            try:
+                with urllib.request.urlopen(P1_URL, timeout=3) as req:
                     data = json.loads(req.read().decode("utf-8"))
 
-                    metingen["vermogen"] = data.get("active_power_w", 0)
-                    metingen["piek"] = data.get("montly_power_peak_w", 0)
+                nieuwe_water = haal_waterstand_uit_data(data)
+                nieuwe_gas = haal_gasstand_uit_data(data)
+                nieuwe_import = haal_import_uit_data(data)
+                nieuwe_export = haal_export_uit_data(data)
 
-                    nieuwe_waterstand = haal_waterstand_uit_data(data)
-                    if nieuwe_waterstand > 0 and oude_waterstand > 0:
-                        metingen["water"] = int(max(0, nieuwe_waterstand - oude_waterstand))
-                    else:
-                        metingen["water"] = 0
+                if begin_water == 0 and nieuwe_water > 0:
+                    begin_water = nieuwe_water
+                if begin_gas == 0.0 and nieuwe_gas > 0:
+                    begin_gas = nieuwe_gas
+                if begin_import == 0.0 and nieuwe_import > 0:
+                    begin_import = nieuwe_import
+                if begin_export == 0.0 and nieuwe_export > 0:
+                    begin_export = nieuwe_export
 
-                    nieuwe_gasstand = haal_gasstand_uit_data(data)
-                    if nieuwe_gasstand > 0 and oude_gasstand > 0:
-                        metingen["gas"] = round(max(0.0, nieuwe_gasstand - oude_gasstand), 3)
-                    else:
-                        metingen["gas"] = 0.0
+                water_dag = (
+                    int(max(0, nieuwe_water - begin_water))
+                    if nieuwe_water > 0
+                    else 0
+                )
+                gas_dag = (
+                    round(max(0.0, nieuwe_gas - begin_gas), 3)
+                    if nieuwe_gas > 0
+                    else 0.0
+                )
+                import_dag = (
+                    round(max(0.0, nieuwe_import - begin_import), 3)
+                    if nieuwe_import > 0
+                    else 0.0
+                )
+                export_dag = (
+                    round(max(0.0, nieuwe_export - begin_export), 3)
+                    if nieuwe_export > 0
+                    else 0.0
+                )
 
-                    nieuwe_import = haal_import_uit_data(data)
-                    if nieuwe_import > 0 and oude_import > 0:
-                        metingen["import_kwh"] = round(max(0.0, nieuwe_import - oude_import), 3)
-                    else:
-                        metingen["import_kwh"] = 0.0
+                piek = data.get(
+                    "monthly_power_peak_w",
+                    data.get("montly_power_peak_w", 0),
+                )
+                huidig_vermogen = data.get("active_power_w", 0)
 
-                    nieuwe_export = haal_export_uit_data(data)
-                    if nieuwe_export > 0 and oude_export > 0:
-                        metingen["export_kwh"] = round(max(0.0, nieuwe_export - oude_export), 3)
-                    else:
-                        metingen["export_kwh"] = 0.0
+                with lock:
+                    metingen["vermogen"] = huidig_vermogen
+                    metingen["piek"] = piek
+                    metingen["water"] = water_dag
+                    metingen["gas"] = gas_dag
+                    metingen["import_kwh"] = import_dag
+                    metingen["export_kwh"] = export_dag
 
-                    # Eerste keer of elke dag om 00:00 opslaan als nieuwe dagstand
-                    if moet_opslaan or (oude_waterstand == 0 and oude_gasstand == 0 and oude_import == 0):
-                        sla_api_data_op(data)
-                        laatste_opslag_dag = vandaag_sleutel
-                        if nieuwe_waterstand > 0:
-                            oude_waterstand = nieuwe_waterstand
-                        if nieuwe_gasstand > 0:
-                            oude_gasstand = nieuwe_gasstand
-                        if nieuwe_import > 0:
-                            oude_import = nieuwe_import
-                        if nieuwe_export > 0:
-                            oude_export = nieuwe_export
-                        sla_dagtotalen_op(oude_waterstand,oude_gasstand,oude_import,oude_export,(nu.day))
-                except Exception as e:
-                    print("Fout bij ophalen P1-data:", e)
+
+
+                if moet_opslaan or (
+                    begin_water == 0
+                    and begin_gas == 0.0
+                    and begin_import == 0.0
+                    and begin_export == 0.0
+                ):
+                    if laatste_opslag_dag is not None and moet_opslaan:
+                        sla_dagtotalen_op(
+                            water_dag,
+                            gas_dag,
+                            import_dag,
+                            export_dag,
+                            nu.strftime("%Y-%m-%d"),
+                        )
+                    sla_api_data_op(data)
+                    laatste_opslag_dag = vandaag_sleutel
+
+                    if nieuwe_water > 0:
+                        begin_water = nieuwe_water
+                    if nieuwe_gas > 0:
+                        begin_gas = nieuwe_gas
+                    if nieuwe_import > 0:
+                        begin_import = nieuwe_import
+                    if nieuwe_export > 0:
+                        begin_export = nieuwe_export
+                    leeg_kwartiergegevens()
+                if is_kwartier:
+                    kwartiergegevens(huidig_vermogen, nu.hour, nu.minute)
+                    laatste_kwartier = kwartier_sleutel
+            except Exception as e:
+                print("Fout bij ophalen P1-data:", e)
 
         time.sleep(1)
 
@@ -163,6 +223,7 @@ class WebHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(inhoud)))
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(inhoud)
         except OSError:
@@ -173,57 +234,60 @@ class WebHandler(BaseHTTPRequestHandler):
         pad = self.path.split("?")[0]
 
         if pad == "/api/data":
-            laatste_activiteit = time.time()
-            if not metingen["actief"]:
+            with lock:
+                laatste_activiteit = time.time()
                 metingen["actief"] = True
-            payload = json.dumps(metingen).encode("utf-8")
+                payload = json.dumps(metingen).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(payload)
-
         elif pad == "/api/start":
-            laatste_activiteit = time.time()
-            metingen["actief"] = True
+            with lock:
+                laatste_activiteit = time.time()
+                metingen["actief"] = True
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
             self.wfile.write(b"Gestart")
-
         elif pad == "/api/stop":
-            metingen["actief"] = False
+            with lock:
+                metingen["actief"] = False
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
             self.wfile.write(b"Gestopt")
-
+        elif pad == "/api/geschiedenis":
+            self.stuur_bestand(GESCHIEDENIS_PAD, "text/plain; charset=utf-8")
+        elif pad == "/api/vermogen_geschiedenis":
+            self.stuur_bestand(VERMOGEN_PAD, "text/plain; charset=utf-8")
         elif pad == "/style/style.css":
-            self.stuur_bestand("style/style.css", "text/css")
-
+            self.stuur_bestand("style/style.css", "text/css; charset=utf-8")
+        elif pad == "/style/geschiedenis_vermogen.css":
+            self.stuur_bestand("style/geschiedenis_vermogen.css", "text/css; charset=utf-8")
+        elif pad == "/scripts/geschiedenis_vermogen.js":
+            self.stuur_bestand("scripts/geschiedenis_vermogen.js", "application/javascript; charset=utf-8")
         elif pad == "/audio/geluid.mp3":
             self.stuur_bestand("audio/geluid.mp3", "audio/mpeg")
-
         elif pad in ("/", "/index.html"):
-            self.stuur_bestand("index.html", "text/html")
-
-        elif pad == "/geschiedenis.html":
-            self.stuur_bestand("geschiedenis.html", "text/html")
-
+            self.stuur_bestand("index.html", "text/html; charset=utf-8")
+        elif pad == "/extra/geschiedenis_vermogen/geschiedenis_vermogen.html":
+            self.stuur_bestand("extra/geschiedenis_vermogen/geschiedenis_vermogen.html", "text/html; charset=utf-8")
         else:
             self.send_error(404, "Niet gevonden")
-
     def do_POST(self):
         if self.path.split("?")[0] == "/api/stop":
-            metingen["actief"] = False
+            with lock:
+                metingen["actief"] = False
             self.send_response(200)
             self.end_headers()
 
 
 if __name__ == "__main__":
+    zorg_voor_mappen()
     thread = threading.Thread(target=achtergrond_metingen, daemon=True)
     thread.start()
-
     server = ThreadingHTTPServer(("0.0.0.0", POORT), WebHandler)
     print(f"Dashboard actief! Open Chrome en ga naar: http://localhost:{POORT}")
     server.serve_forever()
