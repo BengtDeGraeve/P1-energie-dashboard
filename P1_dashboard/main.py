@@ -14,7 +14,7 @@ with open("IP-adress meter.txt", "r", encoding="utf-8") as bestand:
     ip_adress_meter = bestand.read().strip()
 
 P1_URL = f"http://{ip_adress_meter}/api/v1/data"
-BESTAND_PAD = "gegevens/gegevens.txt"
+BESTAND_PAD = "gegevens/laatste_gegevens.txt"
 POORT = 8080
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -30,11 +30,13 @@ metingen = {
 }
 
 laatste_activiteit = 0
+def sla_dagtotalen_op(water, gas, inport, export,dag):
+    with open("gegevens/gegevens_geschiedenis.txt", "a", encoding="utf-8") as bestand:
+        bestand.write(f"{dag},{inport},{export},{gas},{water}")
 
 
 def zorg_voor_map():
     os.makedirs("gegevens", exist_ok=True)
-
 
 def sla_api_data_op(data):
     zorg_voor_map()
@@ -42,20 +44,17 @@ def sla_api_data_op(data):
         json.dump(data, bestand)
     print("API-data opgeslagen in", BESTAND_PAD)
 
-
 def haal_waterstand_uit_data(data):
     for item in data.get("external", []):
         if item.get("type") == "water_meter":
             return round(float(item.get("value", 0)) * 1000)
     return 0
 
-
 def haal_gasstand_uit_data(data):
     for item in data.get("external", []):
         if item.get("type") == "gas_meter":
             return round(float(item.get("value", 0)), 3)
     return 0.0
-
 
 def haal_import_uit_data(data):
     if "total_power_import_kwh" in data:
@@ -64,14 +63,12 @@ def haal_import_uit_data(data):
     t2 = float(data.get("total_power_import_t2_kwh", 0))
     return round(t1 + t2, 3)
 
-
 def haal_export_uit_data(data):
     if "total_power_export_kwh" in data:
         return round(float(data.get("total_power_export_kwh", 0)), 3)
     t1 = float(data.get("total_power_export_t1_kwh", 0))
     t2 = float(data.get("total_power_export_t2_kwh", 0))
     return round(t1 + t2, 3)
-
 
 def haal_oude_standen_op():
     try:
@@ -88,7 +85,6 @@ def haal_oude_standen_op():
     except Exception as e:
         print("Geen oude beginstand gevonden (wordt aangemaakt):", e)
     return 0, 0.0, 0.0, 0.0
-
 
 def achtergrond_metingen():
     oude_waterstand, oude_gasstand, oude_import, oude_export = haal_oude_standen_op()
@@ -149,7 +145,7 @@ def achtergrond_metingen():
                             oude_import = nieuwe_import
                         if nieuwe_export > 0:
                             oude_export = nieuwe_export
-
+                        sla_dagtotalen_op(oude_waterstand,oude_gasstand,oude_import,oude_export,(nu.day))
                 except Exception as e:
                     print("Fout bij ophalen P1-data:", e)
 
@@ -210,6 +206,9 @@ class WebHandler(BaseHTTPRequestHandler):
 
         elif pad in ("/", "/index.html"):
             self.stuur_bestand("index.html", "text/html")
+
+        elif pad == "/geschiedenis.html":
+            self.stuur_bestand("geschiedenis.html", "text/html")
 
         else:
             self.send_error(404, "Niet gevonden")
