@@ -14,15 +14,16 @@
     <button id="audio-knop" class="knop" onclick="activeerAudio()">🔇 Geluid inschakelen</button>
   </div>
 
-  <div class="kaart">
-    <h2>Huidig Vermogen</h2>
-    <div id="vermogen-waarde" class="waarde">Geen gegevens/geen gegevens</div>
-  </div>
 
-  <div class="kaart">
-    <h2>import/export</h2>
-    <div id="import/export-waarde" class="waarde">Geen gegevens</div>
-  </div>
+    <div class="kaart">
+      <h2>Huidig Vermogen</h2>
+      <div id="vermogen-waarde" class="waarde">Geen gegevens/geen gegevens</div>
+    </div>
+
+    <div class="kaart">
+      <h2>import/export</h2>
+      <div id="import/export-waarde" class="waarde">Geen gegevens</div>
+    </div>
 
   <div class="kaart">
     <h2>Maandpiek</h2>
@@ -145,7 +146,7 @@
 
             document.getElementById('vermogen-waarde').innerText = data.vermogen + ' W';
             updateVermogenKleur(data.vermogen);
-            document.getElementById('import/export-waarde').innerText = imp + ' kWh / ' + exp + ' kWh';
+            document.getElementById('import/export-waarde').innerText = imp + ' / ' + exp + ' kWh';
             document.getElementById('piek-waarde').innerText = data.piek + ' W';
             document.getElementById('Water_verbruik').innerText = (data.water || 0) + ' L';
             document.getElementById('Gas_verbruik').innerText = Number(data.gas || 0).toFixed(3) + ' m³';
