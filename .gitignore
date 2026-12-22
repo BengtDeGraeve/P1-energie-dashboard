@@ -1,10 +1,6 @@
-# Persoonlijke meterstanden uitsluiten, maar de map behouden
-P1_dashboard/gegevens/*
-!P1_dashboard/gegevens/.gitkeep
-
-# Eigen geluidsbestand uitsluiten, maar de audio-map behouden
-P1_dashboard/audio/*
-!P1_dashboard/audio/.gitkeep
+# Persoonlijke meterstanden uitsluiten
+P1_dashboard/gegevens/laatste_gegevens.txt
+P1_dashboard/extra/geschiedenis_vermogen/vermogen.txt
 
 # Lokaal IP-adres van de P1-meter uitsluiten
 P1_dashboard/IP-adress meter.txt
