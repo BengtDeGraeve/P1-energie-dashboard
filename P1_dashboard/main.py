@@ -212,7 +212,7 @@ def achtergrond_metingen():
                         begin_export = nieuwe_export
                     leeg_kwartiergegevens()
                 if is_kwartier:
-                    kwartiergegevens(huidig_vermogen, nu.hour, nu.minute)
+                    kwartiergegevens(nieuwe_import, nieuwe_export, nu.hour, nu.minute)
                     laatste_kwartier = kwartier_sleutel
             except Exception as e:
                 print("Fout bij ophalen P1-data:", e)

@@ -22,22 +22,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tekst = await response.text();
     const regels = tekst.split('\n');
 
+    let vorigeIndex = null;
+    let vorigeImport = null;
+    let vorigeExport = null;
+
     regels.forEach(regel => {
       const schoneRegel = regel.trim();
       if (!schoneRegel) return;
 
-      const [tijd, waardeStr] = schoneRegel.split(';');
-      if (!tijd || waardeStr === undefined) return;
+      const [tijd, importStr, exportStr] = schoneRegel.split(';');
+      if (!tijd || importStr === undefined || exportStr === undefined) return;
 
       const [uurStr, minuutStr] = tijd.split(':');
       const uur = parseInt(uurStr, 10);
       const minuut = parseInt(minuutStr, 10);
-      const waarde = parseFloat(waardeStr);
+      const huidigeImport = parseFloat(importStr);
+      const huidigeExport = parseFloat(exportStr);
 
-      if (!isNaN(uur) && !isNaN(minuut) && !isNaN(waarde)) {
+      if (!isNaN(uur) && !isNaN(minuut) && !isNaN(huidigeImport) && !isNaN(huidigeExport)) {
         const index = (uur * 60) + minuut;
+
         if (index >= 0 && index < 1440) {
-          vermogenData[index] = waarde;
+          // Bereken pas vanaf het tweede meetpunt het verschil t.o.v. de vorige meting
+          if (vorigeIndex !== null && index > vorigeIndex) {
+            const verschilMinuten = index - vorigeIndex;
+            const deltaImport = huidigeImport - vorigeImport;
+            const deltaExport = huidigeExport - vorigeExport;
+
+            // (kWh verschil) * (60 / aantal minuten) * 1000 = gemiddeld vermogen in Watt
+            const gemiddeldWatt = Math.round((deltaImport - deltaExport) * (60 / verschilMinuten) * 1000);
+            vermogenData[index] = gemiddeldWatt;
+          }
+
+          vorigeIndex = index;
+          vorigeImport = huidigeImport;
+          vorigeExport = huidigeExport;
         }
       }
     });
